@@ -1,41 +1,98 @@
 :root {
-  /* Braun x Teenage Engineering x Leica Architectural Field Instrument Palette */
-  --bg-chalk: #F4F2ED;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #ECE9E2;
-  --bg-instrument: #181A1E;
-  --bg-instrument-soft: #23262C;
+  /* Google Material Design 3 — Precision Field Instrument Color System */
+  --md-surface: #FFFFFF;
+  --md-surface-dim: #F8F9FA;
+  --md-surface-container-lowest: #FFFFFF;
+  --md-surface-container-low: #F8F9FA;
+  --md-surface-container: #F1F3F4;
+  --md-surface-container-high: #E8EAED;
+  --md-surface-container-highest: #DDE1E6;
 
-  --border-hairline: #DCD8CF;
-  --border-strong: #C4BEB2;
-  --border-dark: #31353D;
+  /* Dark Instrument Surface (Acoustic FFT Oscilloscope) */
+  --md-dark-surface: #1E1F22;
+  --md-dark-container: #282A2E;
+  --md-dark-cavity: #131416;
+  --md-dark-outline: #3C4043;
+  --md-dark-ink: #E8EAED;
+  --md-dark-ink-muted: #9AA0A6;
 
-  --ink-primary: #141619;
-  --ink-secondary: #585E68;
-  --ink-muted: #848B95;
-  --ink-inverse: #F7F6F2;
+  /* Outlines & Dividers */
+  --md-outline: #BDC1C6;
+  --md-outline-variant: #DADCE0;
+  --md-hairline: #E8EAED;
 
-  /* Strictly Functional Signal Accents */
-  --signal-tape-blue: #1D5BFF;
-  --signal-tape-blue-soft: rgba(29, 91, 255, 0.11);
-  --signal-vermilion: #E03E2D;
-  --signal-vermilion-soft: rgba(224, 62, 45, 0.11);
-  --signal-emerald: #0F8B5D;
-  --signal-emerald-soft: rgba(15, 139, 93, 0.11);
-  --signal-amber: #C97A16;
-  --signal-amber-soft: rgba(201, 122, 22, 0.12);
+  /* On-Surface Ink (WCAG AA/AAA Contrast) */
+  --md-on-surface: #202124;
+  --md-on-surface-variant: #5F6368;
+  --md-on-surface-muted: #70757A;
+  --md-inverse-on-surface: #F8F9FA;
 
-  /* Typography */
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Primary — Google Blue (Masking-Tape & Primary Actions) */
+  --md-primary: #1A73E8;
+  --md-primary-hover: #1765CC;
+  --md-primary-active: #1557B0;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #E8F0FE;
+  --md-on-primary-container: #174EA6;
 
-  /* Geometry */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-card: 0 1px 2px rgba(20, 22, 25, 0.05), 0 6px 18px rgba(20, 22, 25, 0.04);
-  --shadow-float: 0 8px 28px rgba(20, 22, 25, 0.14);
+  /* Semantic Status Pairs (Google Green / Red / Amber) */
+  --md-success: #1E8E3E;
+  --md-success-strong: #137333;
+  --md-success-container: #E6F4EA;
+  --md-on-success-container: #0D652D;
+
+  --md-error: #D93025;
+  --md-error-strong: #C5221F;
+  --md-error-container: #FCE8E6;
+  --md-on-error-container: #A50E0E;
+
+  --md-warning: #E37400;
+  --md-warning-container: #FEF7E0;
+  --md-on-warning-container: #B06000;
+
+  /* Legacy Aliases (for safe compatibility across components) */
+  --bg-chalk: var(--md-surface-dim);
+  --bg-surface: var(--md-surface);
+  --bg-subtle: var(--md-surface-container);
+  --bg-instrument: var(--md-dark-surface);
+  --border-hairline: var(--md-outline-variant);
+  --border-strong: var(--md-outline);
+  --ink-primary: var(--md-on-surface);
+  --ink-secondary: var(--md-on-surface-variant);
+  --ink-muted: var(--md-on-surface-muted);
+  --ink-inverse: var(--md-inverse-on-surface);
+  --signal-tape-blue: var(--md-primary);
+  --signal-vermilion: var(--md-error);
+  --signal-emerald: var(--md-success);
+  --signal-amber: var(--md-warning);
+
+  /* Typography — Optical Geometric Sans + Roboto Mono */
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Material 3 Shape Scale */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  /* Material 3 Elevation Shadows */
+  --elev-1: 0 1px 2px rgba(60, 64, 67, 0.12), 0 1px 3px 1px rgba(60, 64, 67, 0.06);
+  --elev-2: 0 1px 3px rgba(60, 64, 67, 0.16), 0 4px 10px 2px rgba(60, 64, 67, 0.08);
+  --elev-3: 0 6px 20px rgba(60, 64, 67, 0.16), 0 12px 32px rgba(60, 64, 67, 0.12);
+
+  /* Motion — Material 3 Standard & Emphasized Easing */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --dur-fast: 150ms;
+  --dur-medium: 240ms;
+
+  /* Safe-area Insets */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-nav-height: 64px;
 }
 
 *,
@@ -44,24 +101,51 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 html,
 body,
 #root {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: var(--bg-chalk);
-  color: var(--ink-primary);
+  background-color: var(--md-surface-dim);
+  color: var(--md-on-surface);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
-body {
-  background-image: radial-gradient(#D5CFC4 0.9px, transparent 0.9px);
-  background-size: 20px 20px;
+button,
+input,
+select,
+a {
+  font-family: inherit;
 }
 
 button {
-  font-family: inherit;
   cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

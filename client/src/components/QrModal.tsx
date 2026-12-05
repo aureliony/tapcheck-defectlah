@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Copy, ExternalLink, Radio, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, X } from 'lucide-react';
 
 interface QrModalProps {
   open: boolean;
@@ -29,19 +29,28 @@ export const QrModal: React.FC<QrModalProps> = ({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Live Shareable Dossier QR">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+      <div
+        className="modal-card"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Share live report QR code"
+      >
+        <div className="sheet-drag-handle" aria-hidden="true" />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div>
             <span className="live-sync-pill" style={{ marginBottom: 8 }}>
-              <span className="pulse" /> LIVE SSE SYNC · AUTO-UPDATES ON ALL PHONES
+              <span className="pulse" /> Live report
             </span>
-            <h2 style={{ margin: '4px 0 2px', fontSize: 18, fontWeight: 800 }}>Live BCA CONQUAS Dossier</h2>
+            <h2 style={{ margin: '4px 0 2px', fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em' }}>
+              Share with phone
+            </h2>
             <div className="rail-subtitle">
-              {unitLabel} · {defectCount} verified {defectCount === 1 ? 'entry' : 'entries'}
+              {unitLabel} · {defectCount} {defectCount === 1 ? 'issue' : 'issues'}
             </div>
           </div>
-          <button type="button" className="btn-outline" onClick={onClose} aria-label="Close QR modal">
-            <X size={14} />
+          <button type="button" className="btn-icon" onClick={onClose} aria-label="Close">
+            <X size={16} />
           </button>
         </div>
 
@@ -50,39 +59,47 @@ export const QrModal: React.FC<QrModalProps> = ({
             display: 'grid',
             placeItems: 'center',
             padding: 18,
-            background: 'var(--bg-chalk)',
-            border: '1px solid var(--border-hairline)',
-            borderRadius: 10,
+            background: 'var(--md-surface-container-low)',
+            border: '1px solid var(--md-hairline)',
+            borderRadius: 'var(--radius-md)',
           }}
         >
           {qrDataUrl ? (
-            <img src={qrDataUrl} alt="Scan to open live TapCheck CONQUAS dossier" width={240} height={240} />
+            <img
+              src={qrDataUrl}
+              alt="Scan to open live report"
+              width={216}
+              height={216}
+              style={{ borderRadius: 10, background: '#fff', padding: 8, boxShadow: 'var(--elev-1)' }}
+            />
           ) : (
-            <div className="rail-subtitle">Generating QR...</div>
+            <div className="rail-subtitle">Creating QR…</div>
           )}
         </div>
 
-        <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--ink-secondary)' }}>
-          <Radio size={13} style={{ verticalAlign: -2, marginRight: 5, color: 'var(--signal-emerald)' }} />
-          Scan on any phone to inspect the pinned defect, scrub the Before/After CONQUAS Pass Spec, and listen to the
-          contractor voice dispatch. When Pass-2 Re-Inspection clears, every open phone flips to{' '}
-          <strong>CONQUAS VERIFIED PASS</strong> live.
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--md-on-surface-variant)' }}>
+          Scan to view photos, voice notes, and live pass/fail repair updates on any phone.
         </p>
 
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={handleCopy}>
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-            {copied ? 'Link Copied' : 'Copy Link'}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            type="button"
+            className="btn-outline"
+            style={{ flex: 1, minHeight: 42 }}
+            onClick={handleCopy}
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? 'Copied' : 'Copy link'}
           </button>
           <a
             href={shareUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary"
-            style={{ flex: 1, justifyContent: 'center', textDecoration: 'none' }}
+            className="btn-tape"
+            style={{ flex: 1, minHeight: 42, textDecoration: 'none' }}
           >
-            <ExternalLink size={13} />
-            Open Mobile View
+            <ExternalLink size={14} />
+            Open
           </a>
         </div>
       </div>

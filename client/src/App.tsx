@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Gauge, QrCode, Upload } from 'lucide-react';
+import {
+  Camera,
+  ClipboardCheck,
+  Gauge,
+  QrCode,
+  ScanLine,
+  Upload,
+  X,
+} from 'lucide-react';
 import { createBaselineFromTelemetry } from '../../shared/dsp/tapAnalyzer';
 import type {
   AcousticBaseline,
@@ -25,6 +33,13 @@ type StageItem = {
   metric?: string;
 };
 
+type SnackbarState = {
+  message: string;
+  tone?: 'info' | 'success' | 'error';
+  actionLabel?: string;
+  onAction?: () => void;
+};
+
 const INITIAL_STAGES: StageItem[] = [
   { label: 'Pass 1 Spatial Grounding', model: 'gemini-robotics-er-2', status: 'pending' },
   { label: 'CONQUAS Vector Match', model: 'gemini-embedding-2', status: 'pending' },
@@ -43,10 +58,10 @@ export const App: React.FC = () => {
 };
 
 const WorkbenchApp: React.FC = () => {
-
   const [scenarios, setScenarios] = useState<DemoScenario[]>([]);
   const [activeScenarioId, setActiveScenarioId] = useState<string>('tengah-bto');
   const [mode, setMode] = useState<'scenario' | 'live_camera' | 'upload'>('scenario');
+  const [mobileTab, setMobileTab] = useState<'inspect' | 'dossier'>('inspect');
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadedBase64, setUploadedBase64] = useState<string | null>(null);
   const [uploadPendingInspect, setUploadPendingInspect] = useState(false);
@@ -67,6 +82,8 @@ const WorkbenchApp: React.FC = () => {
   const [telemetryOpen, setTelemetryOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrInfo, setQrInfo] = useState<{ shareUrl: string; qrDataUrl: string }>({ shareUrl: '', qrDataUrl: '' });
+  const [snackbar, setSnackbar] = useState<SnackbarState | null>(null);
+  const snackbarTimerRef = useRef<number | null>(null);
 
   const [liveStatus, setLiveStatus] = useState<'disconnected' | 'connecting' | 'ready' | 'speaking' | 'error'>('disconnected');
   const [liveTranscript, setLiveTranscript] = useState('');
@@ -79,6 +96,30 @@ const WorkbenchApp: React.FC = () => {
   const activeDossierId = `sg-${activeScenarioId}`;
   const activeDefect =
     dossier?.defects.find((d) => d.id === activeDefectId) ?? dossier?.defects[0] ?? null;
+
+  const showSnackbar = useCallback((next: SnackbarState, durationMs = 4200) => {
+    setSnackbar(next);
+    if (snackbarTimerRef.current) {
+      window.clearTimeout(snackbarTimerRef.current);
+    }
+    snackbarTimerRef.current = window.setTimeout(() => {
+      setSnackbar(null);
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTelemetryOpen(false);
+        setQrOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (snackbarTimerRef.current) window.clearTimeout(snackbarTimerRef.current);
+    };
+  }, []);
 
   // 1. Load SG Scenarios immediately on mount (zero blank state!)
   useEffect(() => {
@@ -133,10 +174,13 @@ const WorkbenchApp: React.FC = () => {
       }
     } catch (err) {
       console.warn('Camera unavailable:', err);
-      alert('Camera access was blocked or unavailable — use any SG Scenario or Upload Photo instead.');
+      showSnackbar({
+        message: 'Camera access unavailable — use a Singapore scenario or upload a photo instead.',
+        tone: 'error',
+      });
       setMode('scenario');
     }
-  }, []);
+  }, [showSnackbar]);
 
   useEffect(() => {
     if (mode === 'live_camera') {
@@ -218,7 +262,6 @@ const WorkbenchApp: React.FC = () => {
             updateStage('Pass 1 Spatial Grounding', 'done', `${payload.boxes.length} pins`);
             updateStage('CONQUAS Vector Match', 'running');
             setProgressLabel('Matching cropped defect in 3072-dim BCA CONQUAS vector space...');
-            // Show spatial pins IMMEDIATELY on canvas!
             setDossier((prev) => {
               const tempDef: DefectRecord = {
                 id: payload.defectId,
@@ -338,9 +381,24 @@ const WorkbenchApp: React.FC = () => {
             setDossier(payload.dossier);
             setActiveDefectId(payload.defect.id);
             setProgressLabel('');
+            if (window.matchMedia('(max-width: 900px)').matches) {
+              showSnackbar(
+                {
+                  message: `Issue ${payload.defect.code} logged to your report.`,
+                  tone: 'success',
+                  actionLabel: 'View Report',
+                  onAction: () => {
+                    setMobileTab('dossier');
+                    setSnackbar(null);
+                  },
+                },
+                5500
+              );
+            }
           } else if (eventName === 'error') {
             console.error('Pipeline error:', payload.message);
             setProgressLabel(`Error: ${payload.message}`);
+            showSnackbar({ message: payload.message || 'Inspection pipeline error.', tone: 'error' });
           }
         };
 
@@ -356,13 +414,15 @@ const WorkbenchApp: React.FC = () => {
         }
       } catch (err) {
         console.error(err);
-        setProgressLabel(err instanceof Error ? err.message : 'Inspection error');
+        const msg = err instanceof Error ? err.message : 'Inspection error';
+        setProgressLabel(msg);
+        showSnackbar({ message: msg, tone: 'error' });
       } finally {
         setIsInspecting(false);
         refreshDossier(activeDossierId);
       }
     },
-    [scenario, isInspecting, activeDossierId, mode, uploadedBase64, acoustic, refreshDossier]
+    [scenario, isInspecting, activeDossierId, mode, uploadedBase64, acoustic, refreshDossier, showSnackbar]
   );
 
   // 4. Interactive Click-to-Tap Hotspot Handler (runs REAL FFT DSP + auto-inspects on Hollow Void!)
@@ -376,15 +436,12 @@ const WorkbenchApp: React.FC = () => {
       setAcoustic(tel);
       setTappedResults((prev) => ({ ...prev, [hs.id]: tel }));
 
-      // Automatically lock solid baseline on first solid tap so hollow Δ% is immediately calibrated!
       if (tel.verdict === 'SOLID' && !baseline) {
         setBaseline(createBaselineFromTelemetry(tel));
       }
 
-      // Notify Gemini 4 Live session if connected!
       liveClientRef.current?.sendAcousticContext(tel, scenario?.roomZone ?? 'Room');
 
-      // If hollow cavity confirmed, automatically fire full closed-loop Gemini 4 inspection!
       if (tel.verdict === 'HOLLOW_CONFIRMED' && !isInspecting) {
         await runInspection({
           acousticOverride: tel,
@@ -393,6 +450,7 @@ const WorkbenchApp: React.FC = () => {
       }
     } catch (err) {
       console.error('Tap probe failed:', err);
+      showSnackbar({ message: 'Unable to run acoustic tap probe.', tone: 'error' });
     }
   };
 
@@ -409,7 +467,10 @@ const WorkbenchApp: React.FC = () => {
       setAcoustic(tel);
       liveClientRef.current?.sendAcousticContext(tel, scenario?.roomZone ?? 'Live Surface');
     } catch (err) {
-      alert('Microphone permission required for Live Raw Tap Probe. You can still click any tile hotspot on screen!');
+      showSnackbar({
+        message: 'Microphone access required for Live Raw Tap Probe — or tap any tile hotspot on screen.',
+        tone: 'error',
+      });
       console.warn(err);
     } finally {
       setIsProbingMic(false);
@@ -417,7 +478,6 @@ const WorkbenchApp: React.FC = () => {
   };
 
   // 6. Toggle Gemini 4 Live Bidirectional Voice + Vision + Tool-Calling Session
-  // Keep latest state & handlers in a ref so Live tool calls NEVER read stale closures!
   const liveHandlersRef = useRef<{
     mode: 'scenario' | 'live_camera' | 'upload';
     activeDefect: DefectRecord | null;
@@ -477,7 +537,9 @@ const WorkbenchApp: React.FC = () => {
     } catch (err) {
       console.error(err);
       setLiveStatus('error');
-      setLiveTranscript(err instanceof Error ? err.message : 'Live connection failed');
+      const msg = err instanceof Error ? err.message : 'Live connection failed';
+      setLiveTranscript(msg);
+      showSnackbar({ message: msg, tone: 'error' });
       liveClientRef.current = null;
     }
   };
@@ -501,7 +563,7 @@ const WorkbenchApp: React.FC = () => {
     });
   };
 
-  // 8. Upload Photo from Laptop (clears stale scenario overlays until inspected!)
+  // 8. Upload Photo (clears stale scenario overlays until inspected!)
   const handleUploadFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -510,6 +572,7 @@ const WorkbenchApp: React.FC = () => {
         setUploadedBase64(reader.result);
         setUploadPendingInspect(true);
         setMode('upload');
+        setMobileTab('inspect');
       }
     };
     reader.readAsDataURL(file);
@@ -604,25 +667,35 @@ const WorkbenchApp: React.FC = () => {
 
   if (!scenario) {
     return (
-      <div style={{ display: 'grid', placeItems: 'center', height: '100vh', fontFamily: 'var(--font-mono)' }}>
-        Booting TapCheck Instrument...
+      <div className="boot-screen" role="status" aria-live="polite">
+        <div className="boot-spinner" />
+        <span>Initializing TapCheck instrument…</span>
       </div>
     );
   }
 
+  const defectCount = dossier?.defects.length ?? 0;
+  const badgeTone =
+    activeDefect?.status === 'VERIFIED_CLOSED'
+      ? 'verified'
+      : activeDefect?.status === 'REWORK_REJECTED'
+        ? 'alert'
+        : '';
+
   return (
     <div className="app-shell">
-      {/* Top Precision Instrument Bar */}
+      {/* Top Material 3 App Bar — Simple, Calm, Zero Jargon */}
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand-mark">TC</div>
+          <div className="brand-mark" aria-hidden="true">
+            TC
+          </div>
           <div className="brand-title">
             <h1>TapCheck</h1>
-            <span className="brand-sub">DefectLah · Gemini 4</span>
           </div>
         </div>
 
-        <nav className="case-switcher" aria-label="Inspection Scenarios and Capture Modes">
+        <nav className="case-switcher" aria-label="Inspection scenarios and capture modes">
           {scenarios.map((sc) => (
             <button
               key={sc.id}
@@ -634,16 +707,20 @@ const WorkbenchApp: React.FC = () => {
                 setActiveScenarioId(sc.id);
               }}
             >
-              {sc.shortLabel}
+              {sc.shortLabel.replace(/^\d+\s*·\s*/, '')}
             </button>
           ))}
+          <span className="case-divider" aria-hidden="true" />
           <button
             id="tab-live-cam"
             type="button"
             className={`case-tab ${mode === 'live_camera' ? 'live-active' : ''}`}
-            onClick={() => setMode(mode === 'live_camera' ? 'scenario' : 'live_camera')}
+            onClick={() => {
+              setMode(mode === 'live_camera' ? 'scenario' : 'live_camera');
+              setMobileTab('inspect');
+            }}
           >
-            <Camera size={12} /> Live Cam
+            <Camera size={14} /> Camera
           </button>
           <input
             ref={uploadInputRef}
@@ -661,7 +738,7 @@ const WorkbenchApp: React.FC = () => {
             className={`case-tab ${mode === 'upload' ? 'active' : ''}`}
             onClick={() => uploadInputRef.current?.click()}
           >
-            <Upload size={12} /> Upload
+            <Upload size={14} /> Photo
           </button>
         </nav>
 
@@ -669,24 +746,30 @@ const WorkbenchApp: React.FC = () => {
           <button
             id="btn-telemetry-drawer"
             type="button"
-            className="telemetry-pill"
+            className="btn-icon"
             onClick={() => setTelemetryOpen(true)}
+            title="Engineering & verification telemetry"
+            aria-label="Open engineering verification telemetry"
           >
-            <span className="led-dot" />
-            {activeDefect ? `Verified · ${activeDefect.telemetry.length} Gates` : '6 Gemini 4 Models'}
-            <Gauge size={12} />
+            <Gauge size={16} />
           </button>
 
-          <button id="btn-publish-qr" type="button" className="btn-primary" onClick={openQrModal}>
-            <QrCode size={13} />
-            Publish /dossier QR
+          <button
+            id="btn-publish-qr"
+            type="button"
+            className="btn-primary"
+            onClick={openQrModal}
+            aria-label="Share report via QR code"
+          >
+            <QrCode size={15} />
+            <span className="btn-label-full">Share QR</span>
           </button>
         </div>
       </header>
 
       {/* Main Spatial Canvas + Structured Dossier Rail */}
       <main className="workbench-grid">
-        <div className="viewport-column">
+        <div className={`viewport-column ${mobileTab !== 'inspect' ? 'mobile-hidden' : ''}`}>
           <SpatialViewport
             scenario={scenario}
             mode={mode}
@@ -710,7 +793,13 @@ const WorkbenchApp: React.FC = () => {
             liveStatus={liveStatus}
             isInspecting={isInspecting}
             onCalibrateBaseline={() => {
-              if (acoustic) setBaseline(createBaselineFromTelemetry(acoustic));
+              if (acoustic) {
+                setBaseline(createBaselineFromTelemetry(acoustic));
+                showSnackbar({
+                  message: `Solid reference locked (${acoustic.spectralCentroidHz} Hz / ${acoustic.decayMs} ms).`,
+                  tone: 'success',
+                });
+              }
             }}
             onRunMicTapProbe={handleRunMicTapProbe}
             onToggleGeminiLive={handleToggleGeminiLive}
@@ -719,6 +808,7 @@ const WorkbenchApp: React.FC = () => {
         </div>
 
         <DossierRail
+          className={mobileTab !== 'dossier' ? 'mobile-hidden' : ''}
           scenario={scenario}
           defects={dossier?.defects ?? []}
           activeDefect={activeDefect}
@@ -732,6 +822,68 @@ const WorkbenchApp: React.FC = () => {
           isReverifying={isReverifying}
         />
       </main>
+
+      {/* Material 3 Bottom Navigation Bar (Mobile <= 900px) */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-nav-item ${mobileTab === 'inspect' ? 'active' : ''}`}
+          onClick={() => setMobileTab('inspect')}
+          aria-current={mobileTab === 'inspect' ? 'page' : undefined}
+        >
+          <span className="mobile-nav-pill">
+            <ScanLine size={20} />
+          </span>
+          <span>Check</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-nav-item ${mobileTab === 'dossier' ? 'active' : ''}`}
+          onClick={() => setMobileTab('dossier')}
+          aria-current={mobileTab === 'dossier' ? 'page' : undefined}
+        >
+          <span className="mobile-nav-pill">
+            <ClipboardCheck size={20} />
+            {defectCount > 0 && (
+              <span className={`mobile-nav-badge ${badgeTone}`}>
+                {defectCount}
+              </span>
+            )}
+          </span>
+          <span>Report</span>
+        </button>
+      </nav>
+
+      {/* Material 3 Snackbar */}
+      {snackbar && (
+        <div
+          className={`snackbar ${snackbar.tone ?? 'info'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span>{snackbar.message}</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {snackbar.actionLabel && snackbar.onAction && (
+              <button
+                type="button"
+                className="snackbar-action"
+                onClick={snackbar.onAction}
+              >
+                {snackbar.actionLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              className="snackbar-close"
+              onClick={() => setSnackbar(null)}
+              aria-label="Dismiss notification"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
 
       <TelemetryDrawer
         open={telemetryOpen}
@@ -748,7 +900,7 @@ const WorkbenchApp: React.FC = () => {
         unitLabel={scenario.unitLabel}
         shareUrl={qrInfo.shareUrl}
         qrDataUrl={qrInfo.qrDataUrl}
-        defectCount={dossier?.defects.length ?? 0}
+        defectCount={defectCount}
       />
     </div>
   );

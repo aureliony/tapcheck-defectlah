@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Columns2, Eye, MoveHorizontal, Radio, Upload } from 'lucide-react';
+import { Camera, Columns2, MoveHorizontal, Radio, Upload } from 'lucide-react';
 import type {
   AcousticTelemetry,
   DefectRecord,
@@ -40,19 +40,16 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
   onUploadFile,
 }) => {
   const [wipeEnabled, setWipeEnabled] = useState(true);
-  const [wipePct, setWipePct] = useState(54);
-  const [showAnchors, setShowAnchors] = useState(true);
+  const [wipePct, setWipePct] = useState(34);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Auto-open Before/After wipe slider cleanly at 36% (just left of defect center) so BOTH
-  // Reality (left) and sparkling CONQUAS Pass Spec (right) are immediately clear with zero overlap!
   const hasPassSpec = Boolean(activeDefect?.passSpecImageUrl && mode !== 'live_camera');
   useEffect(() => {
     if (activeDefect?.passSpecImageUrl) {
       setWipeEnabled(true);
-      setWipePct(36);
+      setWipePct(34);
     }
   }, [activeDefect?.passSpecImageUrl]);
 
@@ -74,9 +71,11 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, []);
 
@@ -85,57 +84,41 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
       ? uploadedImageUrl
       : activeDefect?.imageUrl ?? scenario.imageUrl;
 
-  const boxes: SpatialBox[] = activeDefect?.boxes ?? [];
+  // Show only user-facing defect pins (technical room anchors stay inside Telemetry)
+  const defectBoxes: SpatialBox[] = (activeDefect?.boxes ?? []).filter((b) => b.kind === 'defect');
 
   return (
     <>
       <div className="viewport-header">
         <div className="unit-meta">
-          <div className="unit-meta-top">
-            <span className="unit-badge">
-              {mode === 'live_camera'
-                ? 'LIVE OPTICAL + AUDIO'
-                : mode === 'upload'
-                  ? 'CUSTOM PHOTO UPLOAD'
-                  : scenario.propertyType}
-            </span>
-            <span className="unit-title">
-              {mode === 'live_camera'
-                ? 'Live Camera Workbench — Point at Tile, Wall, or Hinge'
-                : mode === 'upload'
-                  ? 'Uploaded Site Inspection Frame'
-                  : `${scenario.unitLabel} · ${scenario.roomZone}`}
-            </span>
-          </div>
+          <span className="unit-title">
+            {mode === 'live_camera'
+              ? 'Live Camera'
+              : mode === 'upload'
+                ? 'Uploaded Photo'
+                : scenario.unitLabel}
+          </span>
           <span className="unit-hint">
             {mode === 'live_camera'
-              ? 'Hold phone/laptop toward surface, tap with coin using Raw Tap Probe or speak hands-free with Gemini 4 Live.'
-              : scenario.hint}
+              ? 'Point at a tile or wall, then tap Capture.'
+              : mode === 'upload'
+                ? 'Tap Scan Defect below to check this photo.'
+                : hasPassSpec && wipeEnabled
+                  ? 'Drag the slider to compare Before vs. Fixed.'
+                  : 'Tap any dot on the photo to test the sound.'}
           </span>
         </div>
 
         <div className="viewport-mode-controls">
-          {boxes.some((b) => b.kind === 'anchor') && (
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => setShowAnchors((v) => !v)}
-              title="Toggle Robotics-ER structural anchors used for Pass-2 IoU verification"
-            >
-              <Eye size={13} />
-              {showAnchors ? 'Hide Anchors' : 'Show Anchors'}
-            </button>
-          )}
-
           {hasPassSpec && (
             <button
               id="btn-toggle-wipe"
               type="button"
-              className={wipeEnabled ? 'btn-tape' : 'btn-outline'}
+              className={wipeEnabled ? 'btn-tonal btn-sm' : 'btn-outline btn-sm'}
               onClick={() => setWipeEnabled((v) => !v)}
             >
-              <Columns2 size={13} />
-              {wipeEnabled ? 'CONQUAS Spec Wipe ON' : 'Compare Pass Spec'}
+              <Columns2 size={14} />
+              {wipeEnabled ? 'Before / After' : 'Show Fix Preview'}
             </button>
           )}
 
@@ -153,11 +136,11 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
               />
               <button
                 type="button"
-                className="btn-outline"
+                className="btn-outline btn-sm"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Upload size={13} />
-                Choose Photo
+                <Upload size={14} />
+                Change Photo
               </button>
             </>
           )}
@@ -166,12 +149,12 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
             <button
               id="btn-capture-live-frame"
               type="button"
-              className="btn-tape"
+              className="btn-tape btn-sm"
               onClick={onCaptureCameraFrame}
               disabled={isInspecting}
             >
-              <Camera size={13} />
-              Capture &amp; Pin Frame
+              <Camera size={14} />
+              Capture
             </button>
           )}
         </div>
@@ -194,7 +177,6 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
             className="spatial-frame-box"
             onClick={(e) => {
               if (hasPassSpec && wipeEnabled) {
-                // Allow clicking anywhere on wipe view to snap divider
                 const target = e.target as HTMLElement;
                 if (!target.closest('.tap-hotspot')) {
                   updateWipeFromClientX(e.clientX);
@@ -206,10 +188,9 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
               src={displayImageUrl}
               alt={scenario.headline}
               className="spatial-img"
-              style={{ maxHeight: 'calc(100vh - 252px)' }}
             />
 
-            {/* In-Place Nano Banana 2.1 CONQUAS Pass-Spec Wipe Layer */}
+            {/* Before / After Fix Preview Wipe */}
             {hasPassSpec && wipeEnabled && activeDefect?.passSpecImageUrl && (
               <>
                 <div
@@ -218,65 +199,77 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
                 >
                   <img
                     src={activeDefect.passSpecImageUrl}
-                    alt="BCA CONQUAS Pass Spec Target"
+                    alt="Properly fixed target preview"
                     className="spatial-img"
                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                   />
                 </div>
 
-                <span className="wipe-corner-tag left">REALITY · DEFECT</span>
-                <span className="wipe-corner-tag right">
-                  CONQUAS PASS SPEC · ROOM PRESERVED{' '}
-                  {activeDefect.outsideMaskPreservationPct
-                    ? `${activeDefect.outsideMaskPreservationPct}%`
-                    : 'VERIFIED'}
-                </span>
+                <span className="wipe-corner-tag left">Before</span>
+                <span className="wipe-corner-tag right">Fixed</span>
 
                 <div
                   className="wipe-divider"
+                  role="slider"
+                  tabIndex={0}
+                  aria-label="Drag Before and After slider"
+                  aria-valuemin={4}
+                  aria-valuemax={96}
+                  aria-valuenow={Math.round(wipePct)}
                   style={{ left: `${wipePct}%` }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     draggingRef.current = true;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!draggingRef.current) return;
+                    updateWipeFromClientX(e.clientX);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft') setWipePct((p) => Math.max(4, p - 4));
+                    if (e.key === 'ArrowRight') setWipePct((p) => Math.min(96, p + 4));
                   }}
                 >
-                  <div className="wipe-handle" aria-label="Drag Before/After CONQUAS Pass Spec slider">
-                    <MoveHorizontal size={16} />
+                  <div className="wipe-handle">
+                    <MoveHorizontal size={17} />
                   </div>
                 </div>
               </>
             )}
 
-            {/* Normalized 0..1000 Y-First Robotics-ER 2 Overlay Layer */}
+            {/* Clean Defect Boxes (No Anchor Clutter) */}
             <div className="spatial-overlay-layer">
-              {boxes.map((box, idx) => {
-                if (box.kind === 'anchor' && !showAnchors) return null;
+              {defectBoxes.map((box, idx) => {
                 const top = `${box.ymin / 10}%`;
                 const left = `${box.xmin / 10}%`;
                 const height = `${Math.max(2, (box.ymax - box.ymin) / 10)}%`;
                 const width = `${Math.max(2, (box.xmax - box.xmin) / 10)}%`;
-                // Place second defect label along bottom edge so adjacent labels never collide
-                const labelBottom = box.kind === 'defect' && idx > 0;
+                const labelBottom = idx > 0;
+                const alignRight = box.xmin > 620;
 
                 return (
                   <div
                     key={box.id}
-                    className={`er-box ${box.kind}`}
+                    className="er-box defect"
                     style={{ top, left, width, height }}
                   >
                     <span
                       className="er-tape-label"
-                      style={labelBottom ? { top: 'auto', bottom: -24, left: 'auto', right: -2 } : undefined}
+                      style={{
+                        top: labelBottom ? 'auto' : -24,
+                        bottom: labelBottom ? -24 : 'auto',
+                        left: alignRight ? 'auto' : -2,
+                        right: alignRight ? -2 : 'auto',
+                      }}
                     >
-                      {box.kind === 'defect'
-                        ? `${activeDefect?.code ?? '#01'} ${box.label}`
-                        : `ANCHOR · ${box.label}`}
+                      {box.label}
                     </span>
                   </div>
                 );
               })}
 
-              {/* Interactive Click-to-Tap Hotspots (hidden cleanly while Pass-Spec Wipe Slider is ON) */}
+              {/* Interactive Tap Hotspots (shown when wipe is off) */}
               {mode === 'scenario' &&
                 !(hasPassSpec && wipeEnabled) &&
                 scenario.hotspots.map((hs) => {
@@ -304,12 +297,10 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
                       </span>
                       <span className="tap-tag">
                         {res
-                          ? `${hs.label.split(' ')[0]} ${hs.label.split(' ')[1] ?? ''} · ${
-                              res.verdict === 'HOLLOW_CONFIRMED'
-                                ? `HOLLOW ${res.peakFreqHz}Hz`
-                                : `SOLID ${res.peakFreqHz}Hz`
-                            }`
-                          : `Tap ${hs.label}`}
+                          ? res.verdict === 'HOLLOW_CONFIRMED'
+                            ? 'Hollow!'
+                            : 'Solid'
+                          : hs.label.split('(')[0].trim()}
                       </span>
                     </button>
                   );
@@ -318,42 +309,40 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
           </div>
         )}
 
-        {/* Bottom Floating Telemetry / Live Audio Bar */}
-        <div className="stage-floating-banner">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {isInspecting && (
-              <span className="stage-pill processing">
-                <span className="led-dot amber" />
-                {progressLabel || 'Running Gemini 4 Multimodal Pipeline...'}
+        {/* Only show floating pill when actively working, live voice is on, or verified */}
+        {(isInspecting ||
+          liveStatus === 'ready' ||
+          liveStatus === 'speaking' ||
+          activeDefect?.status === 'VERIFIED_CLOSED' ||
+          activeDefect?.status === 'REWORK_REJECTED') && (
+          <div className="stage-floating-banner">
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', maxWidth: '100%' }}>
+              {isInspecting && (
+                <span className="stage-pill processing">
+                  <span className="led-dot blue" />
+                  {progressLabel ? 'Scanning defect…' : 'Scanning…'}
+                </span>
+              )}
+              {(liveStatus === 'ready' || liveStatus === 'speaking') && (
+                <span className={`stage-pill ${liveStatus === 'speaking' ? 'live-speaking' : ''}`}>
+                  <Radio size={12} />
+                  {liveTranscript ? liveTranscript.slice(0, 72) : 'Listening…'}
+                </span>
+              )}
+            </div>
+
+            {activeDefect?.status === 'VERIFIED_CLOSED' && (
+              <span className="stage-pill">
+                <span className="led-dot" /> Passed
               </span>
             )}
-            {(liveStatus === 'ready' || liveStatus === 'speaking') && (
-              <span className={`stage-pill ${liveStatus === 'speaking' ? 'live-speaking' : ''}`}>
-                <Radio size={12} />
-                {liveTranscript ? liveTranscript.slice(0, 90) : 'Gemini 4 Live · Listening (Barge-in ready)'}
+            {activeDefect?.status === 'REWORK_REJECTED' && (
+              <span className="stage-pill">
+                <span className="led-dot red" /> Rework needed
               </span>
             )}
           </div>
-
-          {activeDefect && (
-            <span className="stage-pill">
-              {activeDefect.status === 'VERIFIED_CLOSED' ? (
-                <>
-                  <span className="led-dot" /> CONQUAS VERIFIED PASS
-                </>
-              ) : activeDefect.status === 'REWORK_REJECTED' ? (
-                <>
-                  <span className="led-dot red" /> REWORK REJECTED · DISPUTE ACTIVE
-                </>
-              ) : (
-                <>
-                  <span className="led-dot amber" /> {activeDefect.boxes.filter((b) => b.kind === 'defect').length} PINS ·{' '}
-                  {activeDefect.boxes.filter((b) => b.kind === 'anchor').length} ANCHORS
-                </>
-              )}
-            </span>
-          )}
-        </div>
+        )}
       </div>
     </>
   );

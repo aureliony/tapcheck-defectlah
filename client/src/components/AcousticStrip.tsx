@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Activity, Crosshair, Mic, Radio, Sparkles } from 'lucide-react';
 import type { AcousticBaseline, AcousticTelemetry } from '../../../shared/types';
 
@@ -26,8 +26,9 @@ export const AcousticStrip: React.FC<AcousticStripProps> = ({
   onTriggerInspect,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  const drawSpectrum = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -35,32 +36,21 @@ export const AcousticStrip: React.FC<AcousticStripProps> = ({
 
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
-    const W = Math.max(240, rect.width);
-    const H = Math.max(44, rect.height);
+    const W = Math.max(200, Math.round(rect.width));
+    const H = Math.max(40, Math.round(rect.height));
     canvas.width = W * dpr;
     canvas.height = H * dpr;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Background
-    ctx.fillStyle = '#101215';
+    ctx.fillStyle = '#131416';
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle horizontal measurement ticks
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.lineWidth = 1;
-    for (const frac of [0.33, 0.66]) {
-      ctx.beginPath();
-      ctx.moveTo(0, H * frac);
-      ctx.lineTo(W, H * frac);
-      ctx.stroke();
-    }
-
-    // Hollow cavity resonance band boundary (~1.8 kHz out of 200..6500 Hz -> ~25% across X)
+    // Hollow resonance threshold (~1.8 kHz across 200..6500 Hz)
     const boundaryX = W * ((1800 - 200) / (6500 - 200));
     ctx.save();
-    ctx.fillStyle = 'rgba(224, 62, 45, 0.08)';
+    ctx.fillStyle = 'rgba(242, 139, 130, 0.08)';
     ctx.fillRect(0, 0, boundaryX, H);
-    ctx.strokeStyle = 'rgba(224, 62, 45, 0.55)';
+    ctx.strokeStyle = 'rgba(242, 139, 130, 0.45)';
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(boundaryX, 0);
@@ -68,118 +58,96 @@ export const AcousticStrip: React.FC<AcousticStripProps> = ({
     ctx.stroke();
     ctx.restore();
 
-    // Frequency labels
-    ctx.fillStyle = 'rgba(180, 188, 200, 0.65)';
-    ctx.font = '9px "JetBrains Mono", monospace';
-    ctx.fillText('HOLLOW <1.8kHz', 5, 10);
-    ctx.fillText('SOLID 2.5–6kHz', boundaryX + 6, 10);
+    // Clean, non-overlapping zone labels
+    ctx.fillStyle = 'rgba(154, 160, 166, 0.85)';
+    ctx.font = '500 9.5px "Roboto Mono", monospace';
+    ctx.fillText('Hollow', 7, 12);
+    ctx.fillText('Solid', boundaryX + 8, 12);
 
-    const bins = telemetry?.spectrumBins ?? new Array(48).fill(0.04);
+    const bins = telemetry?.spectrumBins ?? new Array(44).fill(0.05);
     const barGap = 2;
-    const barW = Math.max(2, (W - 8) / bins.length - barGap);
+    const barW = Math.max(2, (W - 12) / bins.length - barGap);
 
     for (let i = 0; i < bins.length; i++) {
       const mag = bins[i];
-      const x = 4 + i * (barW + barGap);
-      const barH = Math.max(2, mag * (H - 14));
+      const x = 6 + i * (barW + barGap);
+      const barH = Math.max(2.5, mag * (H - 17));
       const y = H - barH - 2;
       const freq = 200 + (i / bins.length) * (6500 - 200);
 
       if (!telemetry) {
-        ctx.fillStyle = '#2B313B';
+        ctx.fillStyle = '#303134';
       } else if (freq <= 1800) {
-        ctx.fillStyle = telemetry.verdict === 'HOLLOW_CONFIRMED' ? '#FF5947' : '#D98A2B';
+        ctx.fillStyle = telemetry.verdict === 'HOLLOW_CONFIRMED' ? '#F28B82' : '#FDD663';
       } else {
-        ctx.fillStyle = telemetry.verdict === 'SOLID' ? '#36D399' : '#6390FF';
+        ctx.fillStyle = telemetry.verdict === 'SOLID' ? '#81C995' : '#8AB4F8';
       }
-      ctx.fillRect(x, y, barW, barH);
+
+      const radius = Math.min(2, barW / 2);
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, [radius, radius, 0, 0]);
+      ctx.fill();
     }
   }, [telemetry]);
+
+  useEffect(() => {
+    drawSpectrum();
+    const wrap = wrapRef.current;
+    if (!wrap || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => drawSpectrum());
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [drawSpectrum]);
 
   const isHollow = telemetry?.verdict === 'HOLLOW_CONFIRMED';
   const isSolid = telemetry?.verdict === 'SOLID';
 
   return (
-    <section className="acoustic-strip" aria-label="Impact-Echo Acoustic FFT Instrument">
-      <div className="acoustic-top-row">
-        <div className="fft-panel">
-          <div className="fft-header">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Activity size={12} />
-              IMPACT-ECHO 2048-HANN FFT {telemetry?.label ? `· ${telemetry.label}` : ''}
-            </span>
-            <span>
-              {baseline
-                ? `SOLID REF: ${baseline.spectralCentroidHz}Hz / ${baseline.decayMs}ms`
-                : 'UNCALIBRATED · TAP SOLID TILE'}
-            </span>
-          </div>
-          <div className="fft-canvas-wrap">
-            <canvas ref={canvasRef} className="fft-canvas" />
-          </div>
+    <section className="acoustic-strip" aria-label="Tap sound check">
+      <div className="acoustic-simple-top">
+        <div className="fft-header">
+          <span className="fft-title">
+            <Activity size={14} />
+            Tap Sound Check
+            {telemetry && (
+              <span className="fft-readout tabular-nums">
+                {telemetry.peakFreqHz} Hz · {telemetry.decayMs} ms
+              </span>
+            )}
+          </span>
+
+          <span className={`verdict-chip ${isHollow ? 'hollow' : isSolid ? 'solid' : 'idle'}`}>
+            <span
+              className={`led-dot ${isHollow ? 'red' : isSolid ? '' : 'muted'}`}
+              aria-hidden="true"
+            />
+            {telemetry
+              ? isHollow
+                ? 'Hollow!'
+                : isSolid
+                  ? 'Solid'
+                  : 'Check again'
+              : 'Ready'}
+          </span>
         </div>
 
-        <div className="acoustic-metrics">
-          <div className="metric-cell">
-            <span className="metric-label">Peak Freq</span>
-            <span className={`metric-value ${isHollow ? 'hollow' : isSolid ? 'solid' : ''}`}>
-              {telemetry ? `${telemetry.peakFreqHz} Hz` : '—'}
-            </span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">Decay T20</span>
-            <span className={`metric-value ${isHollow ? 'hollow' : isSolid ? 'solid' : ''}`}>
-              {telemetry ? `${telemetry.decayMs} ms` : '—'}
-            </span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">{telemetry?.calibrated ? 'Δ Centroid' : 'Hollow Idx'}</span>
-            <span className={`metric-value ${isHollow ? 'hollow' : isSolid ? 'solid' : ''}`}>
-              {telemetry
-                ? telemetry.calibrated && telemetry.deltaCentroidPct !== undefined
-                  ? `${telemetry.deltaCentroidPct > 0 ? '+' : ''}${telemetry.deltaCentroidPct}%`
-                  : telemetry.hollownessIndex.toFixed(2)
-                : '—'}
-            </span>
-          </div>
-          <div>
-            <span className={`verdict-chip ${isHollow ? 'hollow' : isSolid ? 'solid' : 'idle'}`}>
-              {telemetry
-                ? isHollow
-                  ? 'HOLLOW VOID'
-                  : isSolid
-                    ? 'SOLID · PASS'
-                    : 'SUSPECT'
-                : 'READY TO TAP'}
-            </span>
-          </div>
+        <div ref={wrapRef} className="fft-canvas-wrap">
+          <canvas ref={canvasRef} className="fft-canvas" />
         </div>
       </div>
 
       <div className="acoustic-bottom-row">
         <div className="acoustic-controls">
           <button
-            id="btn-calibrate-solid"
-            type="button"
-            className="btn-dark"
-            onClick={onCalibrateBaseline}
-            disabled={!telemetry}
-            title="Lock current solid tap as reference baseline for relative Δ scoring"
-          >
-            <Crosshair size={13} />
-            {baseline ? 'Recalibrate Solid' : 'Set Solid Ref'}
-          </button>
-
-          <button
             id="btn-raw-tap-probe"
             type="button"
             className={`btn-dark ${isProbingMic ? 'recording' : ''}`}
             onClick={onRunMicTapProbe}
             disabled={isProbingMic}
-            title="Capture 2.4s raw 48kHz un-suppressed mic audio (disables WebRTC noiseSuppression so tile taps stay crisp)"
+            title="Listen with your mic while you tap a tile"
           >
-            <Mic size={13} />
-            {isProbingMic ? 'Tap Surface Now (2.4s)...' : 'Raw Tap Probe (48kHz)'}
+            <Mic size={14} />
+            {isProbingMic ? 'Listening…' : 'Tap Mic'}
           </button>
 
           <button
@@ -187,15 +155,28 @@ export const AcousticStrip: React.FC<AcousticStripProps> = ({
             type="button"
             className={`btn-dark ${liveStatus === 'ready' || liveStatus === 'speaking' ? 'live-on' : ''}`}
             onClick={onToggleGeminiLive}
-            title="Start hands-free Gemini 4 Live bidirectional voice + vision session"
+            title="Hands-free voice assistant"
           >
-            <Radio size={13} />
+            <Radio size={14} />
             {liveStatus === 'connecting'
-              ? 'Linking Live...'
+              ? 'Connecting…'
               : liveStatus === 'ready' || liveStatus === 'speaking'
-                ? 'Gemini 4 Live ON'
-                : 'Gemini 4 Live Voice'}
+                ? 'Voice On'
+                : 'Voice Help'}
           </button>
+
+          {telemetry && (
+            <button
+              id="btn-calibrate-solid"
+              type="button"
+              className="btn-dark"
+              onClick={onCalibrateBaseline}
+              title="Save this solid tap as your baseline"
+            >
+              <Crosshair size={14} />
+              {baseline ? 'Ref Saved' : 'Set Ref'}
+            </button>
+          )}
         </div>
 
         <button
@@ -205,8 +186,8 @@ export const AcousticStrip: React.FC<AcousticStripProps> = ({
           onClick={onTriggerInspect}
           disabled={isInspecting}
         >
-          <Sparkles size={13} />
-          {isInspecting ? 'Running Gemini 4 Pipeline...' : 'Pin & Inspect Frame'}
+          <Sparkles size={14} />
+          {isInspecting ? 'Scanning…' : 'Scan Defect'}
         </button>
       </div>
     </section>
