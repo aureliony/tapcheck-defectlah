@@ -2041,7 +2041,7 @@
     min-height: 100dvh;
     max-height: none;
     overflow: visible;
-    padding-bottom: calc(var(--mobile-nav-height) + var(--safe-bottom) + 12px);
+    padding-bottom: calc(var(--mobile-nav-height) + var(--safe-bottom) + 18px);
   }
 
   /* Clean 2-row sticky Material Top App Bar: Brand (left), Actions (right), Scrollable Chips (row 2) */
@@ -2051,11 +2051,11 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    padding: calc(10px + var(--safe-top)) 14px 10px;
-    row-gap: 10px;
+    padding: calc(8px + var(--safe-top)) 12px 8px;
+    row-gap: 8px;
     column-gap: 8px;
     min-height: auto;
-    background: rgba(255, 255, 255, 0.95);
+    background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(12px);
   }
 
@@ -2064,18 +2064,24 @@
     grid-row: 1;
   }
 
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+
   .topbar-actions {
     grid-column: 2;
     grid-row: 1;
-    gap: 8px;
+    gap: 6px;
   }
 
   .case-switcher {
     grid-column: 1 / -1;
     grid-row: 2;
     width: 100%;
-    padding: 4px;
-    gap: 4px;
+    padding: 3px;
+    gap: 3px;
     border-radius: var(--radius-pill);
     -webkit-overflow-scrolling: touch;
   }
@@ -2085,30 +2091,37 @@
   }
 
   .topbar-actions .btn-primary {
-    min-height: 38px;
-    padding: 0 12px;
+    min-height: 36px;
+    padding: 0 11px;
   }
 
   .topbar-actions .btn-icon {
-    width: 38px;
-    min-width: 38px;
-    height: 38px;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
   }
 
   .case-tab {
-    min-height: 36px;
-    padding: 6px 13px;
-    font-size: 12.5px;
+    min-height: 32px;
+    padding: 5px 12px;
+    font-size: 12px;
   }
 
-  /* Single-column active view managed by Mobile Bottom Nav */
+  /* Single clean document scroll — zero nested flex-basis:0 collapses! */
   .workbench-grid {
     display: block;
+    flex: none;
+    min-height: 0;
     overflow: visible;
   }
 
   .viewport-column {
-    padding: 12px 14px 16px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 12px 12px;
+    min-height: 0;
     overflow: visible;
   }
 
@@ -2118,52 +2131,90 @@
   }
 
   .dossier-rail {
+    display: block;
+    flex: none;
     border-left: none;
     background: transparent;
+    min-height: 0;
     overflow: visible;
   }
 
   .rail-header {
     background: transparent;
     border-bottom: none;
-    padding: 12px 14px 4px;
+    padding: 10px 12px 4px;
   }
 
   .rail-scroll {
-    padding: 8px 14px 20px;
+    flex: none;
+    height: auto;
+    min-height: 0;
+    padding: 6px 12px 24px;
     overflow: visible;
   }
 
-  /* Viewport optimizations for phones */
+  /* Compact single-row viewport header on phones */
   .viewport-header {
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 8px;
   }
 
+  .unit-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 1px;
+  }
+
   .unit-title {
-    font-size: 14.5px;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .unit-hint {
-    font-size: 12px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .viewport-mode-controls {
-    width: 100%;
+    width: auto;
+    flex-shrink: 0;
   }
 
   .viewport-mode-controls > button {
-    flex: 1 1 auto;
-    min-height: 40px;
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 12px;
   }
 
+  /* Natural aspect-ratio stage — never collapses to 0 or letterboxes overlays */
   .spatial-stage {
-    min-height: 240px;
+    flex: none;
+    min-height: 0;
+    width: 100%;
     border-radius: var(--radius-md);
   }
 
+  .spatial-stage.is-live-camera {
+    min-height: 260px;
+    aspect-ratio: 4 / 3;
+  }
+
+  .spatial-frame-box {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+  }
+
   .spatial-img {
-    max-height: 52dvh;
-    width: 100%;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 40dvh;
   }
 
   .wipe-corner-tag {
@@ -2208,14 +2259,21 @@
   }
 
   .acoustic-strip {
-    padding: 12px;
+    flex: none;
+    padding: 10px 12px;
+    gap: 8px;
     border-radius: var(--radius-md);
+  }
+
+  .fft-canvas-wrap {
+    height: 38px;
   }
 
   .acoustic-bottom-row {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+    padding-top: 8px;
   }
 
   .acoustic-controls {
@@ -2229,20 +2287,20 @@
   }
 
   .btn-dark {
-    min-height: 42px;
+    min-height: 40px;
     font-size: 12.5px;
     padding: 0 10px;
   }
 
   .acoustic-bottom-row .btn-tape {
     width: 100%;
-    min-height: 46px;
+    min-height: 44px;
     font-size: 14px;
   }
 
-  /* Touch-friendly controls inside Dossier */
+  /* Touch-friendly controls inside Report tab */
   .lang-btn {
-    min-height: 40px;
+    min-height: 38px;
     font-size: 12.5px;
   }
 
@@ -2266,7 +2324,8 @@
     border-radius: 24px 24px 0 0;
     border-bottom: none;
     padding: 16px 18px calc(24px + var(--safe-bottom));
-    max-height: 90dvh;
+    max-height: 88dvh;
+    -webkit-overflow-scrolling: touch;
     animation: slideUpSheet 220ms var(--ease-emphasized);
   }
 
@@ -2276,10 +2335,14 @@
 
   .drawer-panel {
     max-width: 100%;
-    height: 86dvh;
+    height: 85dvh;
     border-left: none;
     border-radius: 24px 24px 0 0;
     animation: slideUpSheet 220ms var(--ease-emphasized);
+  }
+
+  .drawer-body {
+    -webkit-overflow-scrolling: touch;
   }
 
   .sheet-drag-handle {
@@ -2294,10 +2357,11 @@
     left: 0;
     right: 0;
     bottom: 0;
+    height: calc(var(--mobile-nav-height) + var(--safe-bottom));
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(14px);
     border-top: 1px solid var(--md-outline-variant);
-    padding: 6px 8px calc(6px + var(--safe-bottom));
+    padding: 4px 8px var(--safe-bottom);
     z-index: 45;
     box-shadow: 0 -2px 10px rgba(60, 64, 67, 0.06);
   }

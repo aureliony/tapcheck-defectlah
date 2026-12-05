@@ -92,7 +92,7 @@
   /* Safe-area Insets */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --mobile-nav-height: 64px;
+  --mobile-nav-height: 60px;
 }
 
 *,
@@ -118,6 +118,11 @@ body,
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 button,

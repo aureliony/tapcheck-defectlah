@@ -160,7 +160,7 @@ export const SpatialViewport: React.FC<SpatialViewportProps> = ({
         </div>
       </div>
 
-      <div className="spatial-stage">
+      <div className={`spatial-stage ${mode === 'live_camera' ? 'is-live-camera' : ''}`}>
         {mode === 'live_camera' ? (
           <div className="spatial-frame-box" style={{ width: '100%', height: '100%' }}>
             <video

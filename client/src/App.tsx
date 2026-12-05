@@ -93,7 +93,7 @@ const WorkbenchApp: React.FC = () => {
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const scenario = scenarios.find((s) => s.id === activeScenarioId) ?? scenarios[0];
-  const activeDossierId = `sg-${activeScenarioId}`;
+  const activeDossierId = mode === 'upload' ? 'sg-uploaded-bto' : `sg-${activeScenarioId}`;
   const activeDefect =
     dossier?.defects.find((d) => d.id === activeDefectId) ?? dossier?.defects[0] ?? null;
 
@@ -105,6 +105,11 @@ const WorkbenchApp: React.FC = () => {
     snackbarTimerRef.current = window.setTimeout(() => {
       setSnackbar(null);
     }, durationMs);
+  }, []);
+
+  const switchMobileTab = useCallback((tab: 'inspect' | 'dossier') => {
+    setMobileTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
   useEffect(() => {
@@ -394,7 +399,7 @@ const WorkbenchApp: React.FC = () => {
                   tone: 'success',
                   actionLabel: 'View Report',
                   onAction: () => {
-                    setMobileTab('dossier');
+                    switchMobileTab('dossier');
                     setSnackbar(null);
                   },
                 },
@@ -832,9 +837,10 @@ const WorkbenchApp: React.FC = () => {
       {/* Material 3 Bottom Navigation Bar (Mobile <= 900px) */}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <button
+          id="mobile-nav-check"
           type="button"
           className={`mobile-nav-item ${mobileTab === 'inspect' ? 'active' : ''}`}
-          onClick={() => setMobileTab('inspect')}
+          onClick={() => switchMobileTab('inspect')}
           aria-current={mobileTab === 'inspect' ? 'page' : undefined}
         >
           <span className="mobile-nav-pill">
@@ -844,9 +850,10 @@ const WorkbenchApp: React.FC = () => {
         </button>
 
         <button
+          id="mobile-nav-report"
           type="button"
           className={`mobile-nav-item ${mobileTab === 'dossier' ? 'active' : ''}`}
-          onClick={() => setMobileTab('dossier')}
+          onClick={() => switchMobileTab('dossier')}
           aria-current={mobileTab === 'dossier' ? 'page' : undefined}
         >
           <span className="mobile-nav-pill">
