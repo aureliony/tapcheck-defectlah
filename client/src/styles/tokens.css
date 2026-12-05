@@ -1,0 +1,67 @@
+:root {
+  /* Braun x Teenage Engineering x Leica Architectural Field Instrument Palette */
+  --bg-chalk: #F4F2ED;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #ECE9E2;
+  --bg-instrument: #181A1E;
+  --bg-instrument-soft: #23262C;
+
+  --border-hairline: #DCD8CF;
+  --border-strong: #C4BEB2;
+  --border-dark: #31353D;
+
+  --ink-primary: #141619;
+  --ink-secondary: #585E68;
+  --ink-muted: #848B95;
+  --ink-inverse: #F7F6F2;
+
+  /* Strictly Functional Signal Accents */
+  --signal-tape-blue: #1D5BFF;
+  --signal-tape-blue-soft: rgba(29, 91, 255, 0.11);
+  --signal-vermilion: #E03E2D;
+  --signal-vermilion-soft: rgba(224, 62, 45, 0.11);
+  --signal-emerald: #0F8B5D;
+  --signal-emerald-soft: rgba(15, 139, 93, 0.11);
+  --signal-amber: #C97A16;
+  --signal-amber-soft: rgba(201, 122, 22, 0.12);
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Geometry */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 2px rgba(20, 22, 25, 0.05), 0 6px 18px rgba(20, 22, 25, 0.04);
+  --shadow-float: 0 8px 28px rgba(20, 22, 25, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg-chalk);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image: radial-gradient(#D5CFC4 0.9px, transparent 0.9px);
+  background-size: 20px 20px;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
